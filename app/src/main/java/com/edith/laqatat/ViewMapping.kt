@@ -39,7 +39,8 @@ class ViewMapping(
     /** Landmark in upright-image uv -> preview uv. */
     fun upToDisp(u: Float, v: Float, out: FloatArray) {
         var x = (u * dispW + offX) / viewW
-        val y = (v * dispH + offY) / viewH
+        // screen uv has y = 0 at the bottom, the upright image has v = 0 at the top
+        val y = 1f - (v * dispH + offY) / viewH
         if (mirror) x = 1f - x
         out[0] = x
         out[1] = y

@@ -354,9 +354,20 @@ class MainActivity : AppCompatActivity() {
 
     private fun composeAndSave(bitmap: Bitmap) {
         try {
-            val out = bitmap.copy(Bitmap.Config.ARGB_8888, true) ?: bitmap
+            val out = Bitmap.createBitmap(bitmap.width, bitmap.height, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(out)
-            overlayLayer.draw(canvas)
+            // The live preview of the front camera is mirrored (a selfie mirror).
+            // The saved photo is un-mirrored: flip the frame back and mirror the
+            // positions of the overlays, so the file matches what the world sees.
+            val front = lensFacing == CameraSelector.LENS_FACING_FRONT
+            if (front) {
+                val m = android.graphics.Matrix()
+                m.setScale(-1f, 1f, bitmap.width / 2f, bitmap.height / 2f)
+                canvas.drawBitmap(bitmap, m, null)
+            } else {
+                canvas.drawBitmap(bitmap, 0f, 0f, null)
+            }
+            drawOverlays(canvas, front)
             val file = CaptureStore.save(this, out)
             hint.text = ""
             if (file != null) {
@@ -368,6 +379,33 @@ class MainActivity : AppCompatActivity() {
             toast(getString(R.string.save_failed))
         } finally {
             capturing = false
+        }
+    }
+
+    /**
+     * Draws the mask, the captions and the stickers into the captured frame.
+     * When [mirror] is true each child keeps its own upright pixels but moves to the
+     * mirrored position, and the AR mask is drawn mirrored so it still sits on the face.
+     */
+    private fun drawOverlays(canvas: Canvas, mirror: Boolean) {
+        val layerWidth = overlayLayer.width.toFloat()
+        for (i in 0 until overlayLayer.childCount) {
+            val child = overlayLayer.getChildAt(i)
+            if (child.visibility != View.VISIBLE) continue
+            canvas.save()
+            if (mirror) {
+                canvas.translate(layerWidth - 2f * child.x - child.width, 0f)
+            }
+            if (mirror && child === maskView) {
+                canvas.save()
+                canvas.translate(child.width.toFloat(), 0f)
+                canvas.scale(-1f, 1f)
+                child.draw(canvas)
+                canvas.restore()
+            } else {
+                child.draw(canvas)
+            }
+            canvas.restore()
         }
     }
 

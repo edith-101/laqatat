@@ -483,7 +483,8 @@ uniform float uHasSeg;
 
 vec2 dispToUp(vec2 p) {
     float x = mix(p.x, 1.0 - p.x, uMirror);
-    return vec2(x * uUpScale.x + uUpOffset.x, p.y * uUpScale.y + uUpOffset.y);
+    float y = 1.0 - p.y;
+    return vec2(x * uUpScale.x + uUpOffset.x, y * uUpScale.y + uUpOffset.y);
 }
 
 vec2 upToRaw(vec2 u) {
