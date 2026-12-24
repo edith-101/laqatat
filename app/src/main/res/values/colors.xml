@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg">#FF0B0B0F</color>
+    <color name="chip">#33FFFFFF</color>
+    <color name="chip_selected">#FFFFD60A</color>
+    <color name="on_chip">#FFFFFFFF</color>
+    <color name="on_chip_selected">#FF111111</color>
+    <color name="accent">#FFFFD60A</color>
+</resources>

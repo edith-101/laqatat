@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">لقطات</string>
+    <string name="shutter">التقاط</string>
+    <string name="flip">تبديل</string>
+    <string name="timer">مؤقت</string>
+    <string name="gallery">المعرض</string>
+    <string name="sticker">ستيكر</string>
+    <string name="text_tool">نص</string>
+    <string name="no_filters">بدون</string>
+    <string name="permission_needed">التطبيق محتاج الكاميرا عشان يشتغل. مفيش أي حاجة بتطلع من الموبايل.</string>
+    <string name="permission_button">اسمح بالكاميرا</string>
+    <string name="saved">اتحفظت في المعرض</string>
+    <string name="save_failed">مقدرتش أحفظ الصورة</string>
+    <string name="gallery_title">لقطاتي</string>
+    <string name="gallery_empty">مفيش صور لسه</string>
+    <string name="caption_hint">اكتب النص هنا</string>
+    <string name="ok">تمام</string>
+    <string name="cancel">إلغاء</string>
+    <string name="delete">امسح</string>
+    <string name="capturing">ثانية…</string>
+    <string name="segmentation_off">فلتر البلر محتاج يتأكد من الجهاز، لو مش شغال هتلاقيه بيعمل بلر خفيف على الحواف بس</string>
+</resources>
