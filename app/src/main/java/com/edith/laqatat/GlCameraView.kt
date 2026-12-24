@@ -56,7 +56,7 @@ class GlCameraView @JvmOverloads constructor(
         renderer.requestCapture(callback)
     }
 
-    private class CameraRenderer : Renderer {
+    private inner class CameraRenderer : Renderer {
 
         private val lock = Any()
         private val handler = Handler(Looper.getMainLooper())
@@ -269,9 +269,12 @@ class GlCameraView @JvmOverloads constructor(
             GLES20.glUniform1f(uHasSeg, if (segTex != 0) 1f else 0f)
 
             val pos = GLES20.glGetAttribLocation(program, "aPos")
-            quad?.position(0)
-            GLES20.glEnableVertexAttribArray(pos)
-            GLES20.glVertexAttribPointer(pos, 2, GLES20.GL_FLOAT, false, 8, quad)
+            val q = quad
+            if (q != null) {
+                q.position(0)
+                GLES20.glEnableVertexAttribArray(pos)
+                GLES20.glVertexAttribPointer(pos, 2, GLES20.GL_FLOAT, false, 8, q)
+            }
             GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
             GLES20.glDisableVertexAttribArray(pos)
 
