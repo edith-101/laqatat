@@ -127,16 +127,19 @@ class GlCameraView @JvmOverloads constructor(
 
         fun uploadFrame(buf: ByteBuffer, w: Int, h: Int) {
             synchronized(lock) {
-                var target = uploadBuffer
-                if (target == null || target.capacity() < w * h * 4) {
-                    target = ByteBuffer.allocateDirect(w * h * 4).order(ByteOrder.nativeOrder())
-                    uploadBuffer = target
+                val needed = w * h * 4
+                val existing = uploadBuffer
+                val target: ByteBuffer = if (existing != null && existing.capacity() >= needed) {
+                    existing
+                } else {
+                    ByteBuffer.allocateDirect(needed).order(ByteOrder.nativeOrder()).also {
+                        uploadBuffer = it
+                    }
                 }
                 target.clear()
                 buf.rewind()
-                val limit = minOf(buf.remaining(), target.capacity())
                 val slice = buf.duplicate()
-                slice.limit(limit)
+                slice.limit(minOf(buf.remaining(), target.capacity()))
                 target.put(slice)
                 target.rewind()
                 pendingW = w
@@ -429,10 +432,12 @@ class GlCameraView @JvmOverloads constructor(
             return s
         }
 
-        companion object {
-            private const val TAG = "LaqatatGl"
+    }
+}
 
-            private const val VERTEX_SHADER = """
+    private const val TAG = "LaqatatGl"
+
+    private const val VERTEX_SHADER = """
 attribute vec2 aPos;
 varying vec2 vUV;
 void main() {
@@ -441,7 +446,7 @@ void main() {
 }
 """
 
-            private const val FRAGMENT_SHADER = """
+    private const val FRAGMENT_SHADER = """
 precision mediump float;
 
 varying vec2 vUV;
@@ -496,20 +501,20 @@ vec3 camAt(vec2 disp) {
 vec2 warp(vec2 p) {
     vec2 q = p;
     if (uEyeStr > 0.001) {
-        for (int i = 0; i < 2; i++) {
-            vec2 c = (i == 0) ? uEyeL : uEyeR;
-            vec2 d = q - c;
-            d.x *= uAspect;
-            float dist = length(d);
-            float w = 1.0 - smoothstep(0.0, 0.085, dist);
-            q = q - (q - c) * (w * uEyeStr * 0.55);
-        }
+for (int i = 0; i < 2; i++) {
+    vec2 c = (i == 0) ? uEyeL : uEyeR;
+    vec2 d = q - c;
+    d.x *= uAspect;
+    float dist = length(d);
+    float w = 1.0 - smoothstep(0.0, 0.085, dist);
+    q = q - (q - c) * (w * uEyeStr * 0.55);
+}
     }
     if (uSlim > 0.001) {
-        vec2 d = q - uFaceC;
-        float nx = d.x / max(uFaceR.x, 0.0001);
-        float f = 1.0 - smoothstep(0.35, 1.05, abs(nx));
-        q.x = q.x - d.x * (f * uSlim * 0.30);
+vec2 d = q - uFaceC;
+float nx = d.x / max(uFaceR.x, 0.0001);
+float f = 1.0 - smoothstep(0.35, 1.05, abs(nx));
+q.x = q.x - d.x * (f * uSlim * 0.30);
     }
     return q;
 }
@@ -553,50 +558,50 @@ vec3 thermalMap(vec3 c) {
 void main() {
     vec2 disp = vUV;
     if (uHasFace > 0.5) {
-        disp = warp(disp);
+disp = warp(disp);
     }
 
     vec3 col = camAt(disp);
 
     if (uSmooth > 0.001 && uHasFace > 0.5) {
-        vec2 e = disp - uFaceC;
-        e.x *= uAspect;
-        float rr = length(vec2(e.x / max(uFaceR.x * uAspect, 0.0001), e.y / max(uFaceR.y, 0.0001)));
-        float m = 1.0 - smoothstep(0.55, 1.0, rr);
-        vec3 soft = blurAt(disp, 0.004);
-        col = mix(col, soft, clamp(m, 0.0, 1.0) * uSmooth);
+vec2 e = disp - uFaceC;
+e.x *= uAspect;
+float rr = length(vec2(e.x / max(uFaceR.x * uAspect, 0.0001), e.y / max(uFaceR.y, 0.0001)));
+float m = 1.0 - smoothstep(0.55, 1.0, rr);
+vec3 soft = blurAt(disp, 0.004);
+col = mix(col, soft, clamp(m, 0.0, 1.0) * uSmooth);
     }
 
     if (uBlurBg > 0.001) {
-        float person = 1.0;
-        if (uHasSeg > 0.5) {
-            person = texture2D(uSeg, dispToUp(disp)).r;
-        }
-        vec3 far = blurAt(disp, 0.016);
-        col = mix(far, col, smoothstep(0.35, 0.65, person));
+float person = 1.0;
+if (uHasSeg > 0.5) {
+    person = texture2D(uSeg, dispToUp(disp)).r;
+}
+vec3 far = blurAt(disp, 0.016);
+col = mix(far, col, smoothstep(0.35, 0.65, person));
     }
 
     if (uToon > 0.001) {
-        vec3 q = floor(col * 4.0 + 0.5) / 4.0;
-        float e = edgeAt(disp, 0.0015);
-        q = mix(q, vec3(0.02), e * 0.85);
-        col = mix(col, q, uToon);
+vec3 q = floor(col * 4.0 + 0.5) / 4.0;
+float e = edgeAt(disp, 0.0015);
+q = mix(q, vec3(0.02), e * 0.85);
+col = mix(col, q, uToon);
     }
 
     if (uEdge > 0.001) {
-        float e = edgeAt(disp, 0.0015);
-        vec3 ink = mix(vec3(luma(col)), vec3(0.0), e);
-        col = mix(col, ink, uEdge);
+float e = edgeAt(disp, 0.0015);
+vec3 ink = mix(vec3(luma(col)), vec3(0.0), e);
+col = mix(col, ink, uEdge);
     }
 
     if (uNeon > 0.001) {
-        float e = edgeAt(disp, 0.0012);
-        vec3 glow = vec3(0.15, 0.95, 1.0) * e * 1.8;
-        col = col * 0.35 + glow;
+float e = edgeAt(disp, 0.0012);
+vec3 glow = vec3(0.15, 0.95, 1.0) * e * 1.8;
+col = col * 0.35 + glow;
     }
 
     if (uThermal > 0.001) {
-        col = mix(col, thermalMap(col), uThermal);
+col = mix(col, thermalMap(col), uThermal);
     }
 
     float grey = luma(col);
@@ -606,18 +611,15 @@ void main() {
     col *= uTint;
 
     if (uVignette > 0.001) {
-        float v = distance(vUV, vec2(0.5, 0.5));
-        col *= 1.0 - uVignette * smoothstep(0.30, 0.85, v);
+float v = distance(vUV, vec2(0.5, 0.5));
+col *= 1.0 - uVignette * smoothstep(0.30, 0.85, v);
     }
 
     if (uGrain > 0.001) {
-        float n = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
-        col += (n - 0.5) * uGrain * 0.16;
+float n = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
+col += (n - 0.5) * uGrain * 0.16;
     }
 
     gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
 }
 """
-        }
-    }
-}
