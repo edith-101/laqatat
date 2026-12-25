@@ -45,6 +45,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var stickerBtn: TextView
     private lateinit var galleryBtn: TextView
     private lateinit var permissionBox: LinearLayout
+    private lateinit var fpsView: TextView
     private lateinit var permissionBtn: android.widget.Button
 
     @Volatile
@@ -80,6 +81,7 @@ class MainActivity : AppCompatActivity() {
         stickerBtn = findViewById(R.id.stickerBtn)
         galleryBtn = findViewById(R.id.galleryBtn)
         permissionBox = findViewById(R.id.permissionBox)
+        fpsView = findViewById(R.id.fpsView)
         permissionBtn = findViewById(R.id.permissionBtn)
 
         buildChips()
@@ -88,6 +90,12 @@ class MainActivity : AppCompatActivity() {
         shutter.setOnClickListener { takePhoto() }
         flipBtn.setOnClickListener { switchCamera() }
         timerBtn.setOnClickListener { cycleTimer() }
+        timerBtn.setOnLongClickListener {
+            val show = fpsView.visibility != View.VISIBLE
+            fpsView.visibility = if (show) View.VISIBLE else View.GONE
+            true
+        }
+        glView.fpsListener = { fps -> runOnUiThread { fpsView.text = "$fps fps" } }
         textBtn.setOnClickListener { askForText() }
         stickerBtn.setOnClickListener { addSticker() }
         galleryBtn.setOnClickListener { startActivity(Intent(this, GalleryActivity::class.java)) }

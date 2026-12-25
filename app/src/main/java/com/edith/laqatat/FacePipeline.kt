@@ -82,14 +82,17 @@ class FacePipeline(
         for (delegate in listOf(Delegate.GPU, Delegate.CPU)) {
             try {
                 val base = BaseOptions.builder()
-                    .setModelAssetPath("selfie_segmenter.tflite")
+                    .setModelAssetPath("selfie_multiclass_256x256.tflite")
                     .setDelegate(delegate)
                     .build()
                 val options = ImageSegmenter.ImageSegmenterOptions.builder()
                     .setBaseOptions(base)
                     .setRunningMode(RunningMode.LIVE_STREAM)
-                    .setOutputConfidenceMasks(true)
-                    .setOutputCategoryMask(false)
+                    // the multiclass model returns hair / body-skin / face-skin /
+                    // clothes / accessories separately; the category mask is enough
+                    // for the cutout and much cheaper than six confidence masks
+                    .setOutputConfidenceMasks(false)
+                    .setOutputCategoryMask(true)
                     .setResultListener { result, _ -> handleSegmentation(result) }
                     .setErrorListener { e -> Log.w(TAG, "seg error", e) }
                     .build()
@@ -214,18 +217,54 @@ class FacePipeline(
     private fun handleSegmentation(result: com.google.mediapipe.tasks.vision.imagesegmenter.ImageSegmenterResult) {
         segBusy = false
         try {
-            val masks = result.confidenceMasks().orElse(null) ?: return
-            if (masks.isEmpty()) return
-            val bmp = BitmapExtractor.extract(masks[0]) ?: return
-            val argb = if (bmp.config == Bitmap.Config.ARGB_8888) {
-                bmp
-            } else {
-                Bitmap.createBitmap(bmp.width, bmp.height, Bitmap.Config.ARGB_8888).also {
-                    val c = android.graphics.Canvas(it)
-                    c.drawBitmap(bmp, 0f, 0f, null)
+            val category = result.categoryMask().orElse(null) ?: return
+            val bmp = BitmapExtractor.extract(category) ?: return
+            val w = bmp.width
+            val h = bmp.height
+            if (w <= 0 || h <= 0) return
+            val px = IntArray(w * h)
+            bmp.getPixels(px, 0, w, 0, 0, w, h)
+            val useAlpha = bmp.config == Bitmap.Config.ALPHA_8
+            val src = ByteArray(w * h)
+            var person = 0
+            for (i in px.indices) {
+                val c = px[i]
+                val cls = if (useAlpha) (c ushr 24) and 0xFF else (c shr 16) and 0xFF
+                if (cls != 0) {
+                    src[i] = 255.toByte()
+                    person++
                 }
             }
-            onSegmentation(argb)
+            val ratio = person.toFloat() / (w * h).toFloat()
+            if (ratio < 0.02f || ratio > 0.98f) return
+
+            val out = ByteArray(w * h)
+            for (y in 0 until h) {
+                for (x in 0 until w) {
+                    var sum = 0
+                    var n = 0
+                    for (dy in -1..1) {
+                        val yy = y + dy
+                        if (yy < 0 || yy >= h) continue
+                        for (dx in -1..1) {
+                            val xx = x + dx
+                            if (xx < 0 || xx >= w) continue
+                            sum += src[yy * w + xx].toInt() and 0xFF
+                            n++
+                        }
+                    }
+                    out[y * w + x] = (sum / n).toByte()
+                }
+            }
+
+            val maskBmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            val dst = IntArray(w * h)
+            for (i in out.indices) {
+                val v = out[i].toInt() and 0xFF
+                dst[i] = (0xFF shl 24) or (v shl 16) or (v shl 8) or v
+            }
+            maskBmp.setPixels(dst, 0, w, 0, 0, w, h)
+            onSegmentation(maskBmp)
         } catch (t: Throwable) {
             Log.w(TAG, "handleSegmentation failed", t)
         }

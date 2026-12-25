@@ -34,6 +34,11 @@ class GlCameraView @JvmOverloads constructor(
         preserveEGLContextOnPause = true
     }
 
+    /** Reports the measured render frame rate roughly once a second. */
+    var fpsListener: ((Int) -> Unit)?
+        get() = renderer.fpsListener
+        set(value) { renderer.fpsListener = value }
+
     fun uploadFrame(buf: ByteBuffer, w: Int, h: Int) = renderer.uploadFrame(buf, w, h)
 
     fun updateMapping(mapping: ViewMapping) {
@@ -79,6 +84,11 @@ class GlCameraView @JvmOverloads constructor(
 
         private var captureCallback: ((Bitmap?) -> Unit)? = null
         private var captureRequested = false
+
+        @Volatile
+        var fpsListener: ((Int) -> Unit)? = null
+        private var frames = 0
+        private var fpsWindowStart = 0L
 
         @Volatile
         var filter: FilterSpec = Filters.all[0]
@@ -218,6 +228,16 @@ class GlCameraView @JvmOverloads constructor(
         }
 
         override fun onDrawFrame(gl: GL10?) {
+            frames++
+            val nowMs = android.os.SystemClock.uptimeMillis()
+            if (fpsWindowStart == 0L) fpsWindowStart = nowMs
+            if (nowMs - fpsWindowStart >= 1000L) {
+                val fps = (frames * 1000L / (nowMs - fpsWindowStart)).toInt()
+                frames = 0
+                fpsWindowStart = nowMs
+                val l = fpsListener
+                if (l != null) handler.post { l.invoke(fps) }
+            }
             val m = mapping
             GLES20.glClearColor(0f, 0f, 0f, 1f)
             GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
